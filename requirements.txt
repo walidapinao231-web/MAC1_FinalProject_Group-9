@@ -1,0 +1,11 @@
+# Python 3.13
+# Run: pip install -r requirements.txt
+pandas>=2.2.3
+numpy>=2.1.0
+scikit-learn>=1.5.2
+matplotlib>=3.9.0
+seaborn>=0.13.2
+joblib>=1.4.2
+# To open and run the notebook
+jupyter>=1.1.0
+ipykernel>=6.29.0
