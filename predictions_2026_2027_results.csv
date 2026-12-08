@@ -1,9 +1,0 @@
-job_role,city_group,work_type,employment_type,seniority,company_size,followers,alumni_count,posted_days,experience_years,predicted_demand,prob_Low,prob_Medium,prob_High
-Data Scientist / ML,Bengaluru,Hybrid,Full-time,Mid-Senior level,"10,001+",850000,1200,2,5,High,0.0553,0.2786,0.6661
-Data Analyst,Hyderabad,Remote,Full-time,Associate,"1,001-5,000",145000,180,3,2,High,0.0596,0.1113,0.8292
-Developer / Software Eng,Pune,On-site,Full-time,Mid-Senior level,11-50,8500,15,30,6,Medium,0.3481,0.3925,0.2594
-Data Engineer,Gurugram,Hybrid,Full-time,Mid-Senior level,"5,001-10,000",310000,420,1,6,High,0.1032,0.2349,0.6619
-Developer / Software Eng,Other,On-site,Contract,Not specified,11-50,1200,0,30,8,Low,0.556,0.3409,0.1031
-Data Analyst,Ahmedabad,On-site,Full-time,Entry level,1-10,450,0,28,1,High,0.2428,0.3429,0.4143
-Data Scientist / ML,Chennai,Remote,Contract,Mid-Senior level,11-50,4200,3,14,4,High,0.2612,0.3362,0.4026
-Data Engineer,Noida,On-site,Full-time,Associate,51-200,12000,10,30,3,Medium,0.1837,0.4211,0.3952
