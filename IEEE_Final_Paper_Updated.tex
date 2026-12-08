@@ -1,0 +1,396 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{IT Job Demand Prediction in India Using Machine Learning}
+
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Walid R. Apinao}
+\IEEEauthorblockA{\textit{Data Engineer}\\
+Brgy. Balintawak, Lipa City, Batangas\\
+walidbongcarawan@gmail.com}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Aldwin B. Mina}
+\IEEEauthorblockA{\textit{Analyst}\\
+Brgy. Banay-Banay 2nd, San Jose, Batangas\\
+aldwinmina3@gmail.com}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Marc Gabriel G. Bron}
+\IEEEauthorblockA{\textit{Machine Learning Engineer}\\
+Brgy. Anilao, Lipa City, Batangas\\
+marcbron3@gmail.com}
+\and
+\IEEEauthorblockN{4\textsuperscript{th} Romel Ian M. Briones}
+\IEEEauthorblockA{\textit{Project and Documentation}\\
+Brgy. Lapo Lapo, San Jose, Batangas\\
+ianbriones014@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Job seekers and employers have little visibility into how much competition a job posting will attract. This study builds a three-class classifier that predicts whether an information technology related job posting in India will receive Low, Medium, or High demand. The dataset contains 7,927 raw LinkedIn job postings from a public Kaggle collection. After converting application counts to numbers, removing duplicate postings, and engineering ten input features such as job role, seniority, work type, city group, company size, and posting age, 2,914 postings remained for modelling. Demand is defined as applicants per day, because the raw applicant total mostly reflects how long a posting has been online. Three models were compared using an 80 to 20 stratified split, five-fold cross-validation, and grid search: a majority-class baseline, Logistic Regression, and Random Forest. The tuned Random Forest reached 57.5\% test accuracy and a macro F1 score of 0.559, compared with 35.5\% for the baseline and 52.5\% for Logistic Regression. Job role, seniority, and posting age were the most important features, while the Medium class was the hardest to predict. To demonstrate forward applicability for late 2026 and 2027 without a calendar year column, out-of-sample inference was performed on eight unseen job postings using the saved pipeline. Furthermore, the Orange Data Mining workflow was expanded to use the full 2,914-row modeling dataset with live cross-validation, confusion matrix evaluation, and 2026/2027 prediction outputs alongside a text-feature (TF-IDF) extension.
+\end{abstract}
+
+\begin{IEEEkeywords}
+job demand prediction, LinkedIn job postings, India, classification, Random Forest, Orange Data Mining, out-of-sample inference
+\end{IEEEkeywords}
+
+\section{Introduction}
+Online job boards show how many people have applied to a posting, but a new posting has no such history, so a candidate cannot tell in advance whether a role will be crowded. This paper addresses that problem for IT-related postings in India. The objective is to build and evaluate a machine learning model that predicts the demand level of a posting from its visible attributes. The scope is a single LinkedIn snapshot of 7,927 postings, of which 2,914 are usable, and the task is supervised three-class classification (Low, Medium, High). We clean the data, define demand as applicants per day, compare a baseline, Logistic Regression, and Random Forest, tune the best model, analyse its errors, demonstrate out-of-sample inference on unseen late-2026/2027 postings, and integrate the full modeling and prediction pipeline into Orange Data Mining. All numbers in this paper were produced by running the project's code on the submitted files.
+
+\thanks{Final Paper in Machine Learning, 1st Semester, AY 2026--2027. BSCS 3G, Department of Computer Science, Kolehiyo ng Lungsod ng Lipa, Lipa City, Philippines.}
+
+\subsection{Problem Context and Statement of the Problem}
+Millions of people in India apply for jobs through online platforms, and IT roles in particular draw large numbers of applicants. A posting that is already crowded gives an applicant a lower chance of being noticed, while a posting with few applicants may be an overlooked opportunity. Employers face the opposite question: whether a posting will reach enough candidates. The number of applicants is known only after a posting has been online for some time, so it cannot guide the first decision.
+
+A machine learning approach is needed because demand depends on several attributes at once, such as the job role, seniority, city, work type, and company size, and these interact in ways that a simple rule or a single table does not capture. Existing studies of job-market data mostly forecast demand for skills over time or analyse the wording of postings (Section~II). Few of them classify the demand of an individual posting from structured attributes, and the raw applicant count is a poor target because it mostly measures posting age. This study addresses that gap.
+
+\subsection{Objectives of the Study}
+The general objective is to design, develop, and evaluate a machine learning model that classifies the demand level (Low, Medium, or High) of IT-related job postings in India from their posting attributes. The specific objectives are:
+\begin{enumerate}
+    \item to collect the LinkedIn job-posting data, clean the 7,927 raw rows into 2,914 usable postings, and explore the data with visualizations;
+    \item to create and select ten input features (job role, city group, work type, employment type, seniority, company size, followers, alumni count, posting age, and required experience) and encode and scale them;
+    \item to train and tune Logistic Regression and Random Forest using 5-fold cross-validation and grid search;
+    \item to evaluate the models on a held-out 20\% test set using accuracy, precision, recall, macro F1-score, and a confusion matrix;
+    \item to compare the models and identify the best one, choosing it by cross-validation rather than by test accuracy; and
+    \item to demonstrate forward inference on unseen late-2026/2027 postings and expand the Orange Data Mining workflow to run full 2,914-row modeling and live predictions.
+\end{enumerate}
+
+\subsection{Scope}
+The study covers one dataset of LinkedIn job postings for India, collected as a single snapshot. It includes data cleaning, exploratory analysis, feature engineering, a three-class classification model, hyperparameter tuning, error analysis, feature importance, out-of-sample inference on unseen late-2026/2027 job postings, a text (TF-IDF) extension, and a unified 2,914-row Orange Data Mining modeling and prediction workflow. Because the snapshot contains no calendar \texttt{Year} column, longitudinal time-series forecasting is outside the scope; forward applicability is instead demonstrated via out-of-sample inference.
+
+\section{Related Work}
+This section reviews five IEEE studies on machine learning for job-market data. Beyond these, Garcia de Macedo et al.~\cite{ref6} forecast IT skill demand from monthly counts of job advertisements, Chaturvedi, Mahajan, and Siddique~\cite{ref7} relate the wording of ads in India to applicant behaviour, Kabir et al.~\cite{ref8} forecast application counts on a recruitment platform, and Qin et al.~\cite{ref9} survey AI for talent analytics.
+
+\subsection{Analyzing Trends, Skills Demand, and Salary Prediction in the AI and ML Job Market}
+Ather et al.~\cite{ref1} study AI and ML job postings in the United States from 2022 to 2024, covering job titles, locations, skills, and salaries. They report which skills (including Python and machine learning) are most in demand and where, and they use a logistic regression model to predict salary ranges. This study is connected to our work because it also applies supervised models to online job-posting data to predict a labour-market quantity; ours predicts the demand level of a posting instead of its salary, and it uses postings from India.
+
+\subsection{A Framework for Labor Market Analysis Using Machine Learning}
+Alsayed and Awad~\cite{ref2} propose a framework that applies machine learning to online job postings and news to find in-demand industries, occupations, and skills, and they argue that it is faster and more efficient than other ways of examining labour-market trends. It is connected to our work because we also turn raw online job data into a repeatable machine learning workflow, from cleaning to evaluation, but our target is the demand received by each posting.
+
+\subsection{Predicting Skill Shortages in Labor Markets: A Machine Learning Approach}
+Dawson et al.~\cite{ref3} use about 7.7 million Australian job advertisements from 2012 to 2018, together with labour-force measures, to train an XGBoost classifier that predicts yearly skill shortages across 132 occupations. They report that features from job ads work better than employment statistics alone. It is connected to our work because it shows that job-advertisement data can predict demand with classification models; we apply the same idea to the demand level of single postings in India with a much smaller dataset.
+
+\subsection{Prediction of Job Openings in IT Sector Using Long Short-Term Memory Model}
+Kumar, Prakash, and Anbuchelian~\cite{ref4} predict job openings in the IT sector by location with a Long Short-Term Memory model, motivated by graduate unemployment in India, and they report that it outperforms a simple recurrent neural network. It is connected to our work through the IT sector and the Indian job market, while we classify the demand of individual postings with classical models (Logistic Regression and Random Forest) that suit a small tabular dataset.
+
+\subsection{Unlocking Potential: A Machine Learning Approach to Job Category Prediction}
+Garg, Sekhar, and Kumar~\cite{ref5} predict job categories from job descriptions and responsibilities using text classification (TF-IDF, word embeddings, feature selection, and several classifiers) on Kaggle data, motivated by the skills mismatch in India. It is connected to our study because we use the same kind of data source, derive job role from the job title, and test TF-IDF features from the job description in our extension.
+
+\section{Methodology}
+The study follows the end-to-end machine learning workflow in Fig.~\ref{fig:orange_workflow} and Table~\ref{tab:lifecycle}. The raw LinkedIn data is loaded, cleaned, and explored (Sections~IV and V). Demand labels and features are created, and the data is split 80/20 with stratification. Models are trained and tuned on the training set only with 5-fold cross-validation (Section~VI), evaluated once on the test set (Section~VII), and the final model is saved (\texttt{demand\_model.joblib}) and applied to unseen late-2026/2027 postings. The main classifier is the Random Forest of Breiman~\cite{ref12}. The analysis was carried out in Python (\texttt{pandas}~\cite{ref15}, \texttt{scikit-learn}~\cite{ref11}, \texttt{matplotlib}~\cite{ref16}) and in Orange Data Mining~\cite{ref13} using the unified 2,914-row workflow.
+
+\section{Dataset and Methodology}
+\subsection{Source of Dataset}
+The data is the \textit{LinkedIn\_job\_data} (``Analysis of Indian job market'') dataset by Shashank Shukla on Kaggle~\cite{ref10}. The raw file \texttt{dataset.csv} has 7,927 rows (job postings) and 16 columns, and it was retrieved on November 15, 2026. The dataset documentation does not state an exact collection period; in the usable rows, postings were between a few minutes and seven days old when scraped. The target variable \texttt{demand\_level} (Low, Medium, High) is not in the raw file and is created from \texttt{no\_of\_application} and the posting age (Section~V).
+
+\subsection{Dataset License}
+The database is released under the Open Database License (ODbL) and its contents under the Database Contents License (DbCL) v1.0~\cite{ref10}. These licenses allow use and adaptation with attribution, so use for academic research is permitted. However, the postings were scraped from LinkedIn, and the license cannot give rights that LinkedIn or the employers hold. The data is therefore used for coursework only, with credit to the author and the Kaggle link.
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig1_orange_workflow.jpg}
+    \caption{Expanded Machine Learning pipeline in Orange Data Mining (\texttt{Final\_Mac\_1\_updated.ows}). A single \textit{File} widget loads the full 2,914-row \texttt{orange\_modeling\_data.csv} and feeds both the EDA widgets (\textit{Mosaic Display}, \textit{Box Plot}, \textit{Data Table}, \textit{Distributions}, \textit{Correlations}, \textit{Scatter Plot}) and the modeling branch (\textit{Select Columns}, \textit{Logistic Regression}, \textit{Random Forest}, \textit{Test and Score}, \textit{Confusion Matrix}). The fitted \textit{Random Forest} model and \texttt{new\_postings\_2026\_2027.csv} feed \textit{Predictions (2026/27)}, \textit{2027 Predictions Table}, and \textit{2027 Demand Chart}.}
+    \label{fig:orange_workflow}
+\end{figure*}
+
+\subsection{Data Dictionary}
+Table~\ref{tab:dict} defines the 16 columns of the raw dataset and the role each one plays in this study.
+
+\subsection{Machine Learning Lifecycle Overview}
+Fig.~\ref{fig:orange_workflow} shows the complete unified workflow built in the Orange application, and Table~\ref{tab:lifecycle} summarizes how the study followed the ten stages of the machine learning lifecycle, from problem formulation to maintenance. Stages 1 to 8 were carried out (including out-of-sample 2026/2027 inference), and stages 9 and 10 are planned (Section~VIII).
+
+\begin{table*}[!t]
+\centering
+\caption{Data Dictionary of the Raw Dataset (\texttt{dataset.csv}, 16 Columns) and Column Roles}
+\label{tab:dict}
+\begin{tabular}{llll}
+\toprule
+Variable Name & Data Type & Description & Role \\
+\midrule
+\texttt{job\_ID} & Numeric (ID) & Unique LinkedIn job posting number & Dropped identifier; used to remove duplicates \\
+\texttt{job} & Text & Job title & Source of the \texttt{job\_role} feature \\
+\texttt{location} & Categorical & Location, e.g. ``Gurugram, Haryana, India'' & Source of \texttt{city\_group} \\
+\texttt{company\_id} & Numeric & Company number (all values empty) & Dropped (empty) \\
+\texttt{company\_name} & Text & Name of the hiring company & Not used (identifier, would leak identity) \\
+\texttt{work\_type} & Categorical & On-site, Hybrid, or Remote & Input feature \\
+\texttt{full\_time\_remote} & Text & Employment type and seniority & Source of \texttt{employment\_type} and \texttt{seniority} \\
+\texttt{no\_of\_employ} & Text & Company size range and industry & Source of \texttt{company\_size} \\
+\texttt{no\_of\_application} & Text/numeric & Number of applicants; words are scraping errors & Source of target (after conversion) \\
+\texttt{posted\_day\_ago} & Text & Posting age, e.g. ``8 hours'' & Source of \texttt{posted\_days} and target \\
+\texttt{alumni} & Text & Number of company alumni on LinkedIn & Source of \texttt{alumni\_count} \\
+\texttt{Hiring\_person} & Text & Name of the hiring person & Dropped (personal data) \\
+\texttt{linkedin\_followers} & Text & Company followers on LinkedIn & Source of \texttt{followers} \\
+\texttt{hiring\_person\_link} & Text (URL) & Profile link of the hiring person & Dropped (personal data) \\
+\texttt{job\_details} & Text & Full job description & Source of \texttt{experience\_years}; text extension \\
+\texttt{Column1} & Numeric & Unnamed column (all values empty) & Dropped (empty) \\
+\texttt{demand\_level} (created) & Categorical & Low, Medium, or High, from applicants per day & Target label \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!tb]
+\centering
+\caption{Machine Learning Lifecycle Followed in This Study}
+\label{tab:lifecycle}
+\begin{tabular}{rll}
+\toprule
+Stage & Name & What we did \\
+\midrule
+1 & Problem formulation & Three-class demand prediction \\
+2 & Data acquisition & Kaggle LinkedIn data, 7,927 rows \\
+3 & Cleaning and EDA & 2,914 unique postings, charts \\
+4 & Feature engineering & 10 features, encoding, scaling \\
+5 & Splitting and validation & 80/20 stratified split, 5-fold CV \\
+6 & Model training & Dummy, Log. Reg., Random Forest \\
+7 & Hyperparameter tuning & Grid search with 5-fold CV \\
+8 & Evaluation \& inference & Test metrics, 2026/27 predictions \\
+9 & Deployment (planned) & Saved model behind a REST API \\
+10 & Monitoring (planned) & Drift checks and retraining \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Data Preprocessing and Exploratory Data Analysis}
+\subsection{Data Cleaning Steps}
+\textit{Missing values.} Two columns (\texttt{company\_id}, \texttt{Column1}) are completely empty and were dropped. The column \texttt{no\_of\_application} is stored as text containing words such as ``hours'' (2,635 rows), ``days'' (786), ``day'' (328), ``hour'' (250), and ``minutes'' (231). These scraping errors carry no applicant count, so they were converted to missing values with \texttt{pd.to\_numeric(errors="coerce")} and removed, leaving 3,649 rows. Followers (34.2\% missing) is kept missing and imputed inside the pipeline; missing alumni counts (46.3\%) were set to 0.
+
+\textit{Duplicate records.} Postings were deduplicated by \texttt{job\_ID}, keeping the row with the highest count, leaving 2,914 postings.
+
+\textit{Inconsistent entries and outliers.} City names were standardized (New Delhi $\rightarrow$ Delhi; Greater Bengaluru Area and Bangalore Urban $\rightarrow$ Bengaluru; India-only $\rightarrow$ Unspecified). Skewed numeric features (\texttt{followers}, \texttt{alumni\_count}, \texttt{experience\_years}) were retained and log-transformed inside the pipeline. Both Python modeling and the expanded Orange workflow (\texttt{orange\_modeling\_data.csv}) use this exact 2,914-row dataset (Table~\ref{tab:rows}).
+
+\begin{table}[!tb]
+\centering
+\caption{Row Counts Through the Cleaning Pipeline}
+\label{tab:rows}
+\begin{tabular}{lr}
+\toprule
+Step & Rows Remaining \\
+\midrule
+Raw rows (\texttt{dataset.csv}) & 7,927 \\
+Rows with a numeric application count & 3,649 \\
+After removing duplicates by \texttt{job\_ID} & \textbf{2,914} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Feature Engineering and Transformation}
+\textit{Target.} To remove the posting-age bias present in raw applicant counts, demand is defined from the application rate:
+\begin{equation}
+\text{apps\_per\_day} = \frac{\text{applicants}}{\max(\text{posted\_days}, 1)},
+\end{equation}
+split into terciles with cut points of 9 and 32 applicants per day: Low (1,033), Medium (925), and High (956) (Fig.~\ref{fig:class_balance}). Mean posting age drops from a strong artifact (0.63, 1.41, 2.46 days) to a much weaker 1.17, 1.63, and 1.71 days (Fig.~\ref{fig:posting_age}).
+
+\textit{Features, encoding, and scaling.} Table~\ref{tab:features} lists the ten engineered inputs. Categorical columns are imputed with ``Unknown'' and one-hot encoded; numeric columns are median-imputed with missingness indicators and standardized (45 encoded columns total).
+
+\begin{table}[!tb]
+\centering
+\caption{Model Input Features (10 Columns, 45 After Encoding)}
+\label{tab:features}
+\begin{tabular}{lll}
+\toprule
+Feature & Type & Source / handling \\
+\midrule
+\texttt{job\_role} & categ. & keyword rules on title (5 groups) \\
+\texttt{city\_group} & categ. & top-10 cities + Other \\
+\texttt{work\_type} & categ. & On-site, Hybrid, Remote \\
+\texttt{employment\_type} & categ. & Full-time, Contract, etc. \\
+\texttt{seniority} & categ. & Entry level to Director/Exec. \\
+\texttt{company\_size} & categ. & employee-count range \\
+\texttt{followers} & numeric & log transform, scaled \\
+\texttt{alumni\_count} & numeric & log transform, scaled \\
+\texttt{posted\_days} & numeric & posting age in days \\
+\texttt{experience\_years} & numeric & regex on description \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!tb]
+    \centering
+    \includegraphics[width=0.92\columnwidth]{figures/fig2_class_balance.png}
+    \caption{Class balance of the final target: number of job postings per demand level (Low 1,033, Medium 925, High 956).}
+    \label{fig:class_balance}
+\end{figure}
+
+\begin{figure}[!tb]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/fig3_posting_age.png}
+    \caption{Posting age by demand class under the old target (total applicants, left) and final target (applicants per day, right).}
+    \label{fig:posting_age}
+\end{figure}
+
+\subsection{Visualizations and Expanded Orange Data Mining Workflow}
+Data Scientist/ML (68.0\% High) and Data Analyst (61.0\% High) attract the highest daily applicant rates, while Developer/Software Eng. (23.2\% High) and Other (19.8\% High) attract the fewest. Major hubs such as Bengaluru (42.9\% High) and Mumbai (41.0\% High) outperform smaller cities (Fig.~\ref{fig:role_city}).
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig4_role_city.png}
+    \caption{Share of Low, Medium, and High demand by job role (left) and by city group (right) for the 2,914 modeling postings.}
+    \label{fig:role_city}
+\end{figure*}
+
+To align the visual analytics workflow with the full Python modeling pipeline, the Orange Data Mining canvas (\texttt{Final\_Mac\_1\_updated.ows}, Fig.~\ref{fig:orange_workflow}) was expanded to ingest the complete 2,914-row engineered dataset (\texttt{orange\_modeling\_data.csv}) with \texttt{demand\_level} set as the target via \textit{Select Columns}. Stratified 5-fold cross-validation was executed in \textit{Test and Score} comparing \textit{Random Forest} and \textit{Logistic Regression}, wired to \textit{Confusion Matrix}. Finally, the fitted \textit{Random Forest} model and \texttt{new\_postings\_2026\_2027.csv} were wired to \textit{Predictions (2026/27)}, \textit{2027 Predictions Table}, and \textit{2027 Demand Chart}.
+
+\section{Modeling and Hyperparameter Tuning}
+The 2,914 postings were split 80/20 with stratification (\texttt{random\_state=42}), yielding 2,331 training and 583 test postings (Table~\ref{tab:split}). Five-fold stratified cross-validation and grid search were run on the training set only (Table~\ref{tab:grid}). Tuned Random Forest (\texttt{n\_estimators=300}, \texttt{max\_depth=20}, \texttt{min\_samples\_leaf=5}) improved CV accuracy from 0.555 to 0.575 and was selected as the final model.
+
+\begin{table}[!tb]
+\centering
+\caption{Train/Test Split (80/20, Stratified)}
+\label{tab:split}
+\begin{tabular}{lrrrr}
+\toprule
+Set & Rows & Low & Medium & High \\
+\midrule
+Training & 2,331 & 826 (35.4\%) & 740 (31.7\%) & 765 (32.8\%) \\
+Test & 583 & 207 (35.5\%) & 185 (31.7\%) & 191 (32.8\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!tb]
+\centering
+\caption{Grid Search Parameter Spaces and Optimal Values}
+\label{tab:grid}
+\begin{tabular}{llll}
+\toprule
+Model & Parameter (space) & Default & Optimal \\
+\midrule
+RF & \texttt{n\_estimators} (100, 300) & 100 & 300 \\
+RF & \texttt{max\_depth} (none, 10, 20) & none & 20 \\
+RF & \texttt{min\_samples\_leaf} (1, 3, 5) & 1 & 5 \\
+LR & \texttt{C} (0.01, 0.1, 1, 10) & 1 & 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results, Error Analysis, and 2026/2027 Inference}
+\subsection{Evaluation Metrics and Model Comparison}
+Table~\ref{tab:comp} compares all models on the unseen 20\% test set. The tuned Random Forest achieves 57.5\% accuracy, macro F1 of 0.559, and weighted F1 of 0.563 (Table~\ref{tab:perclass}).
+
+\begin{table}[!tb]
+\centering
+\caption{Model Comparison on the Test Set (583 Postings)}
+\label{tab:comp}
+\begin{tabular}{lccc}
+\toprule
+Model & CV acc. & Test acc. & Macro-F1 \\
+\midrule
+Dummy (most frequent) & 0.354 & 0.355 & 0.175 \\
+Logistic Regression (default) & 0.525 & 0.525 & 0.502 \\
+Logistic Regression (tuned) & 0.525 & 0.525 & 0.501 \\
+Random Forest (default) & 0.555 & 0.590 & 0.584 \\
+\textbf{Random Forest (tuned)} & \textbf{0.575} & \textbf{0.575} & \textbf{0.559} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!tb]
+\centering
+\caption{Per-Class Test Results of the Tuned Random Forest}
+\label{tab:perclass}
+\begin{tabular}{lcccc}
+\toprule
+Class & Precision & Recall & F1 & Support \\
+\midrule
+Low & 0.592 & 0.652 & 0.621 & 207 \\
+Medium & 0.462 & 0.330 & 0.385 & 185 \\
+High & 0.623 & 0.728 & 0.671 & 191 \\
+\midrule
+Macro avg. & 0.559 & 0.570 & 0.559 & 583 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Error Analysis and Feature Importance}
+Fig.~\ref{fig:cm} shows the confusion matrix: Low and High are well separated, whereas Medium (33.0\% recall) overlaps with both neighbors near the 9 and 32 applicants/day boundaries. Permutation importance (Fig.~\ref{fig:imp}) identifies \texttt{job\_role} (0.064), \texttt{seniority} (0.051), and \texttt{posted\_days} (0.049) as the strongest predictors.
+
+\begin{figure}[!tb]
+    \centering
+    \includegraphics[width=0.82\columnwidth]{figures/fig9_confusion_matrix.png}
+    \caption{Confusion matrix of the tuned Random Forest on the test set (583 postings).}
+    \label{fig:cm}
+\end{figure}
+
+\begin{figure}[!tb]
+    \centering
+    \includegraphics[width=0.90\columnwidth]{figures/fig10_perm_importance.png}
+    \caption{Permutation importance of the ten input features on the test set.}
+    \label{fig:imp}
+\end{figure}
+
+\subsection{Inference on Unseen Late-2026 / 2027 Job Postings}
+Because the LinkedIn snapshot lacks a calendar year column for longitudinal time-series forecasting, forward applicability is evaluated through out-of-sample inference using the saved tuned Random Forest pipeline (\texttt{demand\_model.joblib}). Eight representative late-2026 / 2027 IT job postings varying across role, Indian metro hub, work arrangement, seniority, and posting age (\texttt{new\_postings\_2026\_2027.csv}) were passed through \texttt{.predict()} and \texttt{.predict\_proba()}. As shown in Table~\ref{tab:unseen_2026_2027} and Fig.~\ref{fig:pred_2027}, recent hybrid and remote openings in major hubs (e.g., Data Scientist/ML in Bengaluru, Data Analyst in Hyderabad, Data Engineer in Gurugram) are predicted as \textbf{High} demand ($P(\text{High}) \ge 0.662$), whereas older 30-day on-site postings in smaller firms or unspecified seniority shift toward \textbf{Medium} or \textbf{Low} demand ($P(\text{Low}) = 0.556$).
+
+\begin{table*}[!t]
+\centering
+\caption{Model Inference on Unseen Late-2026 / 2027 IT Job Postings (Tuned Random Forest)}
+\label{tab:unseen_2026_2027}
+\begin{tabular}{rllllrrlrrr}
+\toprule
+\# & Job Role & City & Work Type & Seniority & Days & Exp. & Predicted & $P(\text{Low})$ & $P(\text{Med})$ & $P(\text{High})$ \\
+\midrule
+1 & Data Scientist / ML & Bengaluru & Hybrid & Mid-Senior level & 2 & 5 & \textbf{High} & 0.055 & 0.279 & 0.666 \\
+2 & Data Analyst & Hyderabad & Remote & Associate & 3 & 2 & \textbf{High} & 0.060 & 0.111 & 0.829 \\
+3 & Developer / Software Eng & Pune & On-site & Mid-Senior level & 30 & 6 & \textbf{Medium} & 0.348 & 0.393 & 0.259 \\
+4 & Data Engineer & Gurugram & Hybrid & Mid-Senior level & 1 & 6 & \textbf{High} & 0.103 & 0.235 & 0.662 \\
+5 & Developer / Software Eng & Other & On-site & Not specified & 30 & 8 & \textbf{Low} & 0.556 & 0.341 & 0.103 \\
+6 & Data Analyst & Ahmedabad & On-site & Entry level & 28 & 1 & \textbf{High} & 0.243 & 0.343 & 0.414 \\
+7 & Data Scientist / ML & Chennai & Remote & Mid-Senior level & 14 & 4 & \textbf{High} & 0.261 & 0.336 & 0.403 \\
+8 & Data Engineer & Noida & On-site & Associate & 30 & 3 & \textbf{Medium} & 0.184 & 0.421 & 0.395 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!tb]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/fig11_predictions_2027.png}
+    \caption{Predicted class probabilities for the eight unseen late-2026 / 2027 IT job postings.}
+    \label{fig:pred_2027}
+\end{figure}
+
+\subsection{Ethical Considerations and Bias}
+Personal hiring-person names and profile URLs were dropped, and scraped LinkedIn postings are used strictly for coursework. Predictions serve as a decision aid rather than a deterministic hiring judgement due to snapshot sampling bias and unequal subgroup sizes.
+
+\section{Deployment and Maintenance Plan}
+The trained pipeline (\texttt{demand\_model.joblib}, 8.0 MB) is planned to be served behind a FastAPI/Flask REST API in Docker (measured median single-request latency $\approx 23$~ms on a CPU, Stage 17 of the notebook), paired with scheduled drift monitoring (PSI/KS/chi-square tests) and monthly or performance-triggered retraining.
+
+\section{Discussion}
+\subsection{Extension Component Results (TF-IDF)}
+Adding 500 TF-IDF~\cite{ref14} unigram/bigram features from job descriptions slightly improved Logistic Regression CV accuracy (+2.5 points) but yielded negligible test change (+0.3 points) and did not improve Random Forest, so the text-free model remains final.
+
+\subsection{Study Limitations}
+Key limitations include (1) \texttt{posted\_days} appearing in both the application-rate target and input features, (2) tercile cut points (9 and 32) computed prior to the 80/20 split, (3) 37\% usable-row retention from scraping errors, (4) single-snapshot data without a calendar \texttt{Year} column (addressed via out-of-sample inference rather than time-series forecasting), and (5) 57.5\% overall accuracy with 33.0\% Medium recall.
+
+\section{Conclusion}
+This study classified IT job posting demand in India into Low, Medium, and High using 2,914 cleaned LinkedIn postings and an applicants-per-day target. The tuned Random Forest reached 57.5\% test accuracy and 0.559 macro F1, outperforming the 35.5\% baseline and 52.5\% Logistic Regression. Both the Python pipeline and the expanded 2,914-row Orange Data Mining workflow now support live modeling, evaluation, and out-of-sample inference on unseen late-2026/2027 job postings. Future work should collect multi-week longitudinal postings, add salary and skill tags, and deploy the REST API and monitoring pipeline.
+
+\begin{thebibliography}{16}
+\bibitem{ref1} D. Ather et al., ``Analyzing trends, skills demand, and salary prediction in the AI and ML job market,'' in \textit{Proc. IIPEM}, 2024, doi: 10.1109/IIPEM62726.2024.10925738.
+\bibitem{ref2} N. Alsayed and W. S. Awad, ``A framework for labor market analysis using machine learning,'' in \textit{Proc. ITIKD}, 2023, doi: 10.1109/ITIKD56332.2023.10099838.
+\bibitem{ref3} N. Dawson et al., ``Predicting skill shortages in labor markets: A machine learning approach,'' in \textit{Proc. IEEE BigData}, 2020, pp. 3052--3061, doi: 10.1109/BigData50022.2020.9377773.
+\bibitem{ref4} R. S. Kumar, N. Prakash, and S. Anbuchelian, ``Prediction of job openings in IT sector using long short-term memory model,'' in \textit{Proc. I-SMAC}, 2020, pp. 945--953, doi: 10.1109/I-SMAC49090.2020.9243483.
+\bibitem{ref5} S. Garg, C. Sekhar, and L. Kumar, ``Unlocking potential: A machine learning approach to job category prediction,'' in \textit{Proc. IEEE TENSYMP}, 2024, doi: 10.1109/TENSYMP61132.2024.10752119.
+\bibitem{ref6} M. M. Garcia de Macedo et al., ``Practical skills demand forecasting via representation learning of temporal dynamics,'' arXiv:2205.09508, 2022.
+\bibitem{ref7} S. Chaturvedi, K. Mahajan, and Z. Siddique, ``Words matter: Gender, jobs and applicant behavior,'' IZA Discussion Paper No. 14497, Jun. 2021.
+\bibitem{ref8} M. A. Kabir et al., ``Forecasting application counts in talent acquisition platforms: Harnessing multimodal signals using LMs,'' arXiv:2411.15182, 2024.
+\bibitem{ref9} C. Qin et al., ``A comprehensive survey of artificial intelligence techniques for talent analytics,'' arXiv:2307.03195, 2023.
+\bibitem{ref10} S. Shukla, ``LinkedIn job data (Analysis of Indian job market),'' Kaggle. [Online]. Available: \url{https://www.kaggle.com/datasets/shashankshukla123123/linkedin-job-data}. Accessed: Nov. 15, 2026.
+\bibitem{ref11} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{ref12} L. Breiman, ``Random forests,'' \textit{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{ref13} J. Dem\v{s}ar et al., ``Orange: Data mining toolbox in Python,'' \textit{J. Mach. Learn. Res.}, vol. 14, pp. 2349--2353, 2013.
+\bibitem{ref14} G. Salton and C. Buckley, ``Term-weighting approaches in automatic text retrieval,'' \textit{Inf. Process. Manage.}, vol. 24, no. 5, pp. 513--523, 1988.
+\bibitem{ref15} W. McKinney, ``Data structures for statistical computing in Python,'' in \textit{Proc. 9th Python in Science Conf.}, 2010, pp. 56--61.
+\bibitem{ref16} J. D. Hunter, ``Matplotlib: A 2D graphics environment,'' \textit{Comput. Sci. Eng.}, vol. 9, no. 3, pp. 90--95, 2007.
+\end{thebibliography}
+
+\end{document}
